@@ -1,0 +1,104 @@
+.gitignore
+  h_0e526a50a5fe58 1-13
+Makefile
+  h_0e526a50a5fe58 1-16
+README.md
+  h_0e526a50a5fe58 1-136
+backend/cmd/server/main.go
+  h_0e526a50a5fe58 1-124
+backend/go.mod
+  h_0e526a50a5fe58 1-20
+backend/go.sum
+  h_0e526a50a5fe58 1-50
+backend/internal/adapter/adapter.go
+  h_0e526a50a5fe58 1-41
+backend/internal/adapter/adapter_test.go
+  h_0e526a50a5fe58 1-100
+backend/internal/adapter/alibaba.go
+  h_0e526a50a5fe58 1-223
+backend/internal/adapter/baidu.go
+  h_0e526a50a5fe58 1-201
+backend/internal/adapter/bytedance.go
+  h_0e526a50a5fe58 1-222
+backend/internal/adapter/dewu.go
+  h_0e526a50a5fe58 1-250
+backend/internal/adapter/helpers.go
+  h_0e526a50a5fe58 1-81
+backend/internal/adapter/http.go
+  h_0e526a50a5fe58 1-118
+backend/internal/adapter/jd.go
+  h_0e526a50a5fe58 1-155
+backend/internal/adapter/kuaishou.go
+  h_0e526a50a5fe58 1-274
+backend/internal/adapter/meituan.go
+  h_0e526a50a5fe58 1-258
+backend/internal/adapter/netease.go
+  h_0e526a50a5fe58 1-168
+backend/internal/adapter/pdd.go
+  h_0e526a50a5fe58 1-195
+backend/internal/adapter/tencent.go
+  h_0e526a50a5fe58 1-185
+backend/internal/adapter/xiaohongshu.go
+  h_0e526a50a5fe58 1-176
+backend/internal/adapter/xiaomi.go
+  h_0e526a50a5fe58 1-149
+backend/internal/api/server.go
+  h_0e526a50a5fe58 1-806
+backend/internal/api/types.go
+  h_0e526a50a5fe58 1-128
+backend/internal/domain/normalize.go
+  h_0e526a50a5fe58 1-117
+backend/internal/domain/normalize_test.go
+  h_0e526a50a5fe58 1-83
+backend/internal/model/model.go
+  h_0e526a50a5fe58 1-114
+backend/internal/service/scheduler.go
+  h_0e526a50a5fe58 1-127
+backend/internal/service/scheduler_test.go
+  h_0e526a50a5fe58 1-34
+backend/internal/service/sync.go
+  h_0e526a50a5fe58 1-166
+backend/internal/store/store.go
+  h_0e526a50a5fe58 1-425
+frontend/index.html
+  h_0e526a50a5fe58 1-15
+frontend/package-lock.json
+  h_0e526a50a5fe58 1-1939
+frontend/package.json
+  h_0e526a50a5fe58 1-24
+frontend/src/App.tsx
+  h_0e526a50a5fe58 1-860
+frontend/src/api.ts
+  h_0e526a50a5fe58 1-66
+frontend/src/components/CategoryDonut.tsx
+  h_0e526a50a5fe58 1-127
+frontend/src/components/TrendChart.tsx
+  h_0e526a50a5fe58 1-129
+frontend/src/lib/colors.ts
+  h_0e526a50a5fe58 1-31
+frontend/src/lib/format.ts
+  h_0e526a50a5fe58 1-103
+frontend/src/main.tsx
+  h_0e526a50a5fe58 1-10
+frontend/src/styles.css
+  h_0e526a50a5fe58 1-1633
+frontend/src/types.ts
+  h_0e526a50a5fe58 1-152
+frontend/src/vite-env.d.ts
+  h_0e526a50a5fe58 1
+frontend/tsconfig.json
+  h_0e526a50a5fe58 1-20
+frontend/vite.config.ts
+  h_0e526a50a5fe58 1-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4654d62d3cb95c4509069254a1f6b6546a2b8902",
+  "prompts": {},
+  "humans": {
+    "h_0e526a50a5fe58": {
+      "author": "pexlor <pexlor@users.noreply.github.com>"
+    }
+  }
+}
