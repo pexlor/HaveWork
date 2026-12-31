@@ -1,0 +1,30 @@
+backend/internal/api/server.go
+  h_0e526a50a5fe58 4-5,156-185
+backend/internal/model/model.go
+  h_0e526a50a5fe58 69-80
+backend/internal/service/sync.go
+  h_0e526a50a5fe58 90,105-113,135-143,150,158,202-207
+backend/internal/store/store.go
+  h_0e526a50a5fe58 10,20-30,114-118,122-140,353,356,365,383-384,406,419,432,448,477
+frontend/src/App.tsx
+  h_0e526a50a5fe58 174-177,374-395
+frontend/src/api.ts
+  h_0e526a50a5fe58 19-21
+frontend/src/styles.css
+  h_0e526a50a5fe58 234-268
+frontend/src/types.ts
+  h_0e526a50a5fe58 122
+frontend/vite.config.ts
+  h_0e526a50a5fe58 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "890c6208c4e97ec8cbfcaacc8ac4f7a910cc0589",
+  "prompts": {},
+  "humans": {
+    "h_0e526a50a5fe58": {
+      "author": "pexlor <pexlor@users.noreply.github.com>"
+    }
+  }
+}
