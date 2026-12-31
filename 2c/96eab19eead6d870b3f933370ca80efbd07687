@@ -1,0 +1,64 @@
+README.md
+  h_0e526a50a5fe58 3,10,32-40,44-49,61,118,126
+backend/internal/adapter/adapter.go
+  h_0e526a50a5fe58 30-38,42-58
+backend/internal/adapter/adapter_test.go
+  h_0e526a50a5fe58 101-131
+backend/internal/adapter/alibaba.go
+  h_0e526a50a5fe58 163-166
+backend/internal/adapter/baidu.go
+  h_0e526a50a5fe58 162-165
+backend/internal/adapter/bytedance.go
+  h_0e526a50a5fe58 167-170
+backend/internal/adapter/ctrip.go
+  h_0e526a50a5fe58 1-206
+backend/internal/adapter/dewu.go
+  h_0e526a50a5fe58 156
+backend/internal/adapter/honor.go
+  h_0e526a50a5fe58 1-200
+backend/internal/adapter/huawei.go
+  h_0e526a50a5fe58 1-184
+backend/internal/adapter/jd.go
+  h_0e526a50a5fe58 116-120
+backend/internal/adapter/meituan.go
+  h_0e526a50a5fe58 130,141,148-155,206-210
+backend/internal/adapter/mihoyo.go
+  h_0e526a50a5fe58 10-11,17-20,23-24,28-29,32,34-38,42-51,54-62,65-66,70-92,96-98,100-103,106,109-112,115-116,125-128,131,134-135,140,142,148-151,153-159,161,164,166-169,173,175-179,182,184,186,188-189
+backend/internal/adapter/netease.go
+  h_0e526a50a5fe58 45,99,112-116,144-148
+backend/internal/adapter/oppo.go
+  h_0e526a50a5fe58 1-251
+backend/internal/adapter/shein.go
+  h_0e526a50a5fe58 1-215
+backend/internal/adapter/tencent.go
+  h_0e526a50a5fe58 23-25,29,35-56,150-154,163,179,183,186
+backend/internal/adapter/vivo.go
+  h_0e526a50a5fe58 1-170
+backend/internal/adapter/xiaomi.go
+  h_0e526a50a5fe58 15-19,43,77-84,89,99-106,131-135,154-164
+backend/internal/adapter/zte.go
+  h_0e526a50a5fe58 1-201
+backend/internal/domain/normalize.go
+  h_0e526a50a5fe58 27-28,31-34,43-45,48-53,55,61-82
+backend/internal/domain/normalize_test.go
+  h_0e526a50a5fe58 11-99
+backend/internal/service/sync.go
+  h_0e526a50a5fe58 87-89,91,97-142
+backend/internal/store/store.go
+  h_0e526a50a5fe58 328-355
+frontend/src/App.tsx
+  h_0e526a50a5fe58 37,49-60,84-110,169-172,174-175,203,265-274,325,523-556,636-650,660,710-724
+frontend/src/styles.css
+  h_0e526a50a5fe58 595-666,1033-1055,1103-1104,1576-1579
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2c96eab19eead6d870b3f933370ca80efbd07687",
+  "prompts": {},
+  "humans": {
+    "h_0e526a50a5fe58": {
+      "author": "pexlor <pexlor@users.noreply.github.com>"
+    }
+  }
+}
