@@ -127,7 +127,7 @@ func (a *MeituanAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 		return model.AdapterResult{}, err
 	}
 
-	var socialCount, campusCount int
+	var socialCount, campusCount, internCount int
 	group, groupCtx = errgroup.WithContext(ctx)
 	group.Go(func() error {
 		response, fetchErr := a.fetchList(groupCtx, 1, nil, []meituanCode{{Code: "3", SubCode: []string{}}})
@@ -138,14 +138,19 @@ func (a *MeituanAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 		return nil
 	})
 	group.Go(func() error {
-		response, fetchErr := a.fetchList(groupCtx, 1, nil, []meituanCode{
-			{Code: "1", SubCode: []string{}},
-			{Code: "2", SubCode: []string{}},
-		})
+		response, fetchErr := a.fetchList(groupCtx, 1, nil, []meituanCode{{Code: "1", SubCode: []string{}}})
 		if fetchErr != nil {
 			return fmt.Errorf("meituan campus count: %w", fetchErr)
 		}
 		campusCount = response.Data.Page.TotalCount
+		return nil
+	})
+	group.Go(func() error {
+		response, fetchErr := a.fetchList(groupCtx, 1, nil, []meituanCode{{Code: "2", SubCode: []string{}}})
+		if fetchErr != nil {
+			return fmt.Errorf("meituan intern count: %w", fetchErr)
+		}
+		internCount = response.Data.Page.TotalCount
 		return nil
 	})
 	if err := group.Wait(); err != nil {
@@ -198,13 +203,11 @@ func (a *MeituanAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 		})
 	}
 
-	recruitmentTypes := map[string]int{}
-	if socialCount > 0 {
-		recruitmentTypes["社招"] = socialCount
-	}
-	if campusCount > 0 {
-		recruitmentTypes["校招"] = campusCount
-	}
+	recruitmentTypes := recruitmentTypesOrNil(map[string]int{
+		"社招": socialCount,
+		"校招": campusCount,
+		"实习": internCount,
+	})
 
 	return model.AdapterResult{
 		TotalJobs:        total,

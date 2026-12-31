@@ -150,13 +150,10 @@ func (a *DewuAdapter) Fetch(ctx context.Context, now time.Time) (model.AdapterRe
 		})
 	}
 
-	if len(recruitmentTypes) == 0 {
-		recruitmentTypes = nil
-	}
 	return model.AdapterResult{
 		TotalJobs:        total,
 		RawCategories:    sortedMapCounts(categoryCounts),
-		RecruitmentTypes: recruitmentTypes,
+		RecruitmentTypes: recruitmentTypesOrNil(recruitmentTypes),
 		Locations:        domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
 		SampleJobs:       sampleJobs,
 	}, nil

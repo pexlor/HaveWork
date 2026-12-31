@@ -159,9 +159,10 @@ func (a *BaiduAdapter) Fetch(ctx context.Context, now time.Time) (model.AdapterR
 	}
 
 	return model.AdapterResult{
-		TotalJobs:     total,
-		RawCategories: rawCategories,
-		SampleJobs:    sampleJobs,
+		TotalJobs:        total,
+		RawCategories:    rawCategories,
+		RecruitmentTypes: socialRecruitmentTypes(total),
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 

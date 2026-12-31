@@ -12,7 +12,6 @@ import {
   Clock3,
   ExternalLink,
   Layers,
-  MapPin,
   Minus,
   RefreshCw,
   Save,
@@ -35,7 +34,7 @@ import {
   runStatusLabel,
   triggerLabel,
 } from './lib/format';
-import type { DashboardResponse, SyncRun } from './types';
+import type { CompanyStat, DashboardResponse, SyncRun } from './types';
 
 type GroupBy = 'company' | 'category';
 
@@ -47,20 +46,24 @@ interface ToastState {
 const RANGE_OPTIONS = [7, 30, 90] as const;
 const HOURS = Array.from({ length: 24 }, (_, index) => index);
 const MINUTES = Array.from({ length: 60 }, (_, index) => index);
+const RECRUITMENT_TYPE_ORDER = ['社招', '校招', '实习'];
+const RECRUITMENT_TYPE_COLORS: Record<string, string> = {
+  社招: '#2563eb',
+  校招: '#7c3aed',
+  实习: '#059669',
+};
+
+interface RecruitmentTypeEntry {
+  name: string;
+  count: number;
+  color: string;
+}
 
 function deltaMeta(delta: number | null): { text: string; tone: 'up' | 'down' | 'flat' } | null {
   if (delta === null) return null;
   if (delta > 0) return { text: `+${formatNumber(delta)}`, tone: 'up' };
   if (delta < 0) return { text: `-${formatNumber(Math.abs(delta))}`, tone: 'down' };
   return { text: '持平', tone: 'flat' };
-}
-
-function formatPublished(value?: string): string {
-  if (!value) return '';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value) || /年/.test(value)) return value;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return formatDateTime(value);
 }
 
 function statusTone(status: string): string {
@@ -76,6 +79,33 @@ function statusTone(status: string): string {
     default:
       return 'muted';
   }
+}
+
+function recruitmentTypeEntries(types?: Record<string, number>): RecruitmentTypeEntry[] {
+  if (!types) return [];
+  const order = (name: string) => {
+    const index = RECRUITMENT_TYPE_ORDER.indexOf(name);
+    return index === -1 ? RECRUITMENT_TYPE_ORDER.length : index;
+  };
+  return Object.entries(types)
+    .filter(([, count]) => count > 0)
+    .sort(([nameA, countA], [nameB, countB]) => order(nameA) - order(nameB) || countB - countA)
+    .map(([name, count]) => ({
+      name,
+      count,
+      color: RECRUITMENT_TYPE_COLORS[name] || '#64748b',
+    }));
+}
+
+function aggregateRecruitmentTypes(items: CompanyStat[]): RecruitmentTypeEntry[] {
+  const totals: Record<string, number> = {};
+  for (const item of items) {
+    if (!item.recruitmentTypes) continue;
+    for (const [name, count] of Object.entries(item.recruitmentTypes)) {
+      if (count > 0) totals[name] = (totals[name] || 0) + count;
+    }
+  }
+  return recruitmentTypeEntries(totals);
 }
 
 export default function App() {
@@ -136,8 +166,13 @@ export default function App() {
     let cancelled = false;
     const poll = async () => {
       try {
-        const status = await getSyncStatus();
+        const [status, dashboard] = await Promise.all([
+          getSyncStatus(),
+          getDashboard({ days, company, category, groupBy }),
+        ]);
         if (cancelled) return;
+        setData(dashboard);
+        setError(null);
         if (status.activeSync) {
           setActiveSync(status.activeSync);
           return;
@@ -165,7 +200,7 @@ export default function App() {
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [activeRunId]);
+  }, [activeRunId, days, company, category, groupBy]);
 
   const handleSync = useCallback(async () => {
     if (triggering) return;
@@ -227,6 +262,16 @@ export default function App() {
     () => (data && company !== 'all' ? data.companyStats.find((item) => item.id === company) : null),
     [data, company],
   );
+  const allRecruitmentTypeStats = useMemo(
+    () => (data ? aggregateRecruitmentTypes(data.companyStats) : []),
+    [data],
+  );
+  const recruitmentTypeStats = useMemo(() => {
+    if (!data) return [];
+    if (company === 'all') return allRecruitmentTypeStats;
+    return aggregateRecruitmentTypes(data.companyStats.filter((item) => item.id === company));
+  }, [allRecruitmentTypeStats, company, data]);
+  const recruitmentTypeTotal = recruitmentTypeStats.reduce((sum, item) => sum + item.count, 0);
   const selectedCompanyName = selectedCompany?.name ?? data?.filterOptions.companies.find((item) => item.id === company)?.name;
 
   if (!data && loading) {
@@ -277,8 +322,7 @@ export default function App() {
     );
   }
 
-  const { summary, schedule, recentJobs, recentRuns, categoryStats, companyStats } = data;
-  const visibleJobs = recentJobs.slice(0, 10);
+  const { summary, schedule, recentRuns, categoryStats, companyStats } = data;
   const summaryDelta = deltaMeta(summary.delta);
   const hasSynced = Boolean(summary.lastSyncedAt);
   const latestRun = recentRuns[0];
@@ -476,6 +520,40 @@ export default function App() {
         )}
       </section>
 
+      {category === 'all' && recruitmentTypeStats.length > 0 && (
+        <section className="panel recruitment-panel" aria-label="招聘类型构成">
+          <div className="panel-head">
+            <div>
+              <h2>招聘类型构成</h2>
+              <p>
+                {company === 'all' ? '全部公司' : selectedCompanyName} · 按官网公开接口口径区分社招 / 校招 / 实习
+              </p>
+            </div>
+            <span className="panel-meta">已识别 {formatNumber(recruitmentTypeTotal)} 个职位</span>
+          </div>
+          <div className="recruitment-summary">
+            {recruitmentTypeStats.map((item) => {
+              const share = recruitmentTypeTotal > 0 ? (item.count / recruitmentTypeTotal) * 100 : 0;
+              return (
+                <div className="recruitment-summary-item" key={item.name}>
+                  <div className="recruitment-summary-head">
+                    <span className="recruitment-type-name">
+                      <i style={{ background: item.color }} />
+                      {item.name}
+                    </span>
+                    <span className="recruitment-summary-count">{formatNumber(item.count)}</span>
+                  </div>
+                  <div className="recruitment-summary-track">
+                    <span style={{ width: `${Math.max(share, 1.5)}%`, background: item.color }} />
+                  </div>
+                  <span className="recruitment-summary-share">{share.toFixed(1)}%</span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       <div className="main-grid">
         <section className="panel trend-panel">
           <div className="panel-head">
@@ -555,6 +633,21 @@ export default function App() {
               {formatNumber(allCompanyTotal)}
               {category !== 'all' && <small> · {category}</small>}
             </div>
+            {category === 'all' && allRecruitmentTypeStats.length > 0 && (
+              <div className="company-types">
+                {allRecruitmentTypeStats.map((type) => (
+                  <span
+                    key={type.name}
+                    className="company-type-pill"
+                    style={{ color: type.color, background: `${type.color}12` }}
+                    title={`${type.name} ${formatNumber(type.count)} 个职位`}
+                  >
+                    {type.name}
+                    <strong>{formatCompact(type.count)}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="all-card-foot">
               <span>平均单家 {formatNumber(Math.round(allCompanyTotal / Math.max(companyStats.length, 1)))}</span>
               <span>{category === 'all' ? '全岗位' : category}</span>
@@ -564,6 +657,7 @@ export default function App() {
           {companyStats.map((item) => {
             const meta = deltaMeta(item.delta);
             const selected = company === item.id;
+            const typeEntries = recruitmentTypeEntries(item.recruitmentTypes);
             return (
               <article
                 key={item.id}
@@ -613,6 +707,21 @@ export default function App() {
                 <div className="share-track">
                   <span style={{ width: `${Math.max(item.share, 1.5)}%`, background: item.color }} />
                 </div>
+                {category === 'all' && typeEntries.length > 0 && (
+                  <div className="company-types">
+                    {typeEntries.map((type) => (
+                      <span
+                        key={type.name}
+                        className="company-type-pill"
+                        style={{ color: type.color, background: `${type.color}12` }}
+                        title={`${type.name} ${formatNumber(type.count)} 个职位`}
+                      >
+                        {type.name}
+                        <strong>{formatCompact(type.count)}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
                 <div className="company-foot">
                   <span className="company-top-category">
                     <i style={{ background: categoryColor(item.topCategory) }} />
@@ -627,69 +736,6 @@ export default function App() {
       </section>
 
       <div className="bottom-grid">
-        <section className="panel jobs-panel">
-          <div className="panel-head">
-            <div>
-              <h2>近期热招职位</h2>
-              <p>各官网公开接口返回的岗位样本，点击跳转原始页面</p>
-            </div>
-            <span className="panel-meta">展示最新 {visibleJobs.length} 条样本</span>
-          </div>
-          {recentJobs.length === 0 ? (
-            <div className="empty-block">当前筛选条件下暂无职位样本</div>
-          ) : (
-            <div className="job-list">
-              {visibleJobs.map((job, index) => {
-                const content = (
-                  <>
-                    <span className="job-company-dot" style={{ background: job.companyColor }} />
-                    <div className="job-main">
-                      <div className="job-title-row">
-                        <span className="job-title">{job.title}</span>
-                        {job.url && <ExternalLink size={13} className="job-ext" />}
-                      </div>
-                      <div className="job-meta">
-                        <span>{job.companyName}</span>
-                        {job.location && (
-                          <span className="job-location">
-                            <MapPin size={12} />
-                            {job.location}
-                          </span>
-                        )}
-                        {job.publishedAt && <span>{formatPublished(job.publishedAt)}</span>}
-                      </div>
-                    </div>
-                    <span
-                      className="category-badge"
-                      style={{
-                        color: categoryColor(job.category),
-                        background: `${categoryColor(job.category)}14`,
-                      }}
-                    >
-                      {job.category}
-                    </span>
-                  </>
-                );
-                return job.url ? (
-                  <a
-                    key={`${job.companyId}-${index}-${job.title}`}
-                    className="job-row"
-                    href={job.url}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {content}
-                  </a>
-                ) : (
-                  <div key={`${job.companyId}-${index}-${job.title}`} className="job-row">
-                    {content}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-
         <section className="panel sync-panel">
           <div className="panel-head">
             <div>

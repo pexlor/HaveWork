@@ -20,21 +20,40 @@ const tencentQueryURL = "https://careers.tencent.com/tencentcareer/api/post/Quer
 
 // TencentAdapter reads Tencent Careers' public post query API.
 type TencentAdapter struct {
-	http *HTTPClient
+	http       *HTTPClient
+	definition model.CompanyDefinition
+	bgID       string
 }
 
 func NewTencentAdapter() *TencentAdapter {
-	return &TencentAdapter{http: NewHTTPClient()}
-}
-
-func (a *TencentAdapter) Definition() model.CompanyDefinition {
-	return model.CompanyDefinition{
+	return newTencentAdapter(model.CompanyDefinition{
 		ID:        "tencent",
 		Name:      "腾讯",
 		ShortName: "腾讯",
 		Color:     "#2b7fff",
 		Website:   "https://careers.tencent.com/search.html",
-	}
+	}, "")
+}
+
+// NewTencentIEGAdapter reads Tencent Interactive Entertainment Group (IEG)
+// openings from the same public API with the IEG business group filter.
+// IEG postings are a subset of the full Tencent adapter.
+func NewTencentIEGAdapter() *TencentAdapter {
+	return newTencentAdapter(model.CompanyDefinition{
+		ID:        "tencent-ieg",
+		Name:      "腾讯互娱",
+		ShortName: "腾讯互娱",
+		Color:     "#7c5cff",
+		Website:   "https://careers.tencent.com/search.html",
+	}, "956")
+}
+
+func newTencentAdapter(definition model.CompanyDefinition, bgID string) *TencentAdapter {
+	return &TencentAdapter{http: NewHTTPClient(), definition: definition, bgID: bgID}
+}
+
+func (a *TencentAdapter) Definition() model.CompanyDefinition {
+	return a.definition
 }
 
 type tencentPost struct {
@@ -128,10 +147,11 @@ func (a *TencentAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 		total = len(posts)
 	}
 	return model.AdapterResult{
-		TotalJobs:     total,
-		RawCategories: rawCategories,
-		Locations:     locations,
-		SampleJobs:    sampleJobs,
+		TotalJobs:        total,
+		RawCategories:    rawCategories,
+		RecruitmentTypes: socialRecruitmentTypes(total),
+		Locations:        locations,
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 
@@ -140,7 +160,7 @@ func (a *TencentAdapter) fetchPage(ctx context.Context, now time.Time, page, pag
 	query.Set("timestamp", strconv.FormatInt(now.UnixMilli(), 10))
 	query.Set("countryId", "1")
 	query.Set("cityId", "")
-	query.Set("bgIds", "")
+	query.Set("bgIds", a.bgID)
 	query.Set("productId", "")
 	query.Set("categoryId", "")
 	query.Set("parentCategoryId", "")
@@ -156,14 +176,14 @@ func (a *TencentAdapter) fetchPage(ctx context.Context, now time.Time, page, pag
 		"Origin":  "https://careers.tencent.com",
 	})
 	if err != nil {
-		return tencentResponse{}, fmt.Errorf("tencent page %d: %w", page, err)
+		return tencentResponse{}, fmt.Errorf("%s page %d: %w", a.definition.ID, page, err)
 	}
 	var response tencentResponse
 	if err := json.Unmarshal(body, &response); err != nil {
-		return tencentResponse{}, fmt.Errorf("tencent page %d decode: %w", page, err)
+		return tencentResponse{}, fmt.Errorf("%s page %d decode: %w", a.definition.ID, page, err)
 	}
 	if response.Code != 200 {
-		return tencentResponse{}, fmt.Errorf("tencent page %d: unexpected code %d", page, response.Code)
+		return tencentResponse{}, fmt.Errorf("%s page %d: unexpected code %d", a.definition.ID, page, response.Code)
 	}
 	return response, nil
 }

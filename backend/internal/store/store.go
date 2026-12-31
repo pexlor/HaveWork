@@ -325,6 +325,34 @@ WHERE id = ?`,
 	return nil
 }
 
+// UpdateRunProgress persists one company outcome while the run is active.
+func (s *Store) UpdateRunProgress(id int64, totalJobs, companiesOK int, detail model.RunDetail) error {
+	run, err := s.GetRun(id)
+	if err != nil {
+		return err
+	}
+	if run == nil {
+		return fmt.Errorf("sync run %d not found", id)
+	}
+
+	details := make([]model.RunDetail, len(run.Details), len(run.Details)+1)
+	copy(details, run.Details)
+	details = append(details, detail)
+	rawDetails, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+
+	_, err = s.db.Exec(`
+UPDATE sync_runs SET total_jobs = ?, companies_ok = ?, details_json = ? WHERE id = ?`,
+		totalJobs, companiesOK, string(rawDetails), id,
+	)
+	if err != nil {
+		return fmt.Errorf("update sync run progress: %w", err)
+	}
+	return nil
+}
+
 // MarkInterruptedRuns marks runs left in "running" state by a previous process.
 func (s *Store) MarkInterruptedRuns(now time.Time) error {
 	_, err := s.db.Exec(

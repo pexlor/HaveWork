@@ -160,9 +160,10 @@ func (a *AlibabaAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 	}
 
 	return model.AdapterResult{
-		TotalJobs:     total,
-		RawCategories: rawCategories,
-		SampleJobs:    sampleJobs,
+		TotalJobs:        total,
+		RawCategories:    rawCategories,
+		RecruitmentTypes: socialRecruitmentTypes(total),
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 

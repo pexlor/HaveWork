@@ -113,10 +113,11 @@ func (a *JDAdapter) Fetch(ctx context.Context, now time.Time) (model.AdapterResu
 	}
 
 	return model.AdapterResult{
-		TotalJobs:     len(jobs),
-		RawCategories: sortedMapCounts(categoryCounts),
-		Locations:     domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
-		SampleJobs:    sampleJobs,
+		TotalJobs:        len(jobs),
+		RawCategories:    sortedMapCounts(categoryCounts),
+		RecruitmentTypes: socialRecruitmentTypes(len(jobs)),
+		Locations:        domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 

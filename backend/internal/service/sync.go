@@ -69,7 +69,6 @@ func (s *SyncService) Trigger(trigger string) (model.SyncRun, bool, error) {
 }
 
 type fetchOutcome struct {
-	result   model.AdapterResult
 	err      error
 	duration time.Duration
 }
@@ -85,22 +84,68 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 	defer cancel()
 
 	outcomes := make([]fetchOutcome, len(s.adapters))
+	var mu sync.Mutex
+	totalJobs := 0
+	companiesOK := 0
 	group, groupCtx := errgroup.WithContext(ctx)
-	group.SetLimit(3)
+	group.SetLimit(len(s.adapters))
 	for i, source := range s.adapters {
 		i, source := i, source
 		group.Go(func() error {
 			started := time.Now()
 			result, err := source.Fetch(groupCtx, time.Now().In(s.loc))
-			outcomes[i] = fetchOutcome{result: result, err: err, duration: time.Since(started)}
+			duration := time.Since(started)
+			definition := source.Definition()
+			outcome := fetchOutcome{err: err, duration: duration}
+			outcomes[i] = outcome
+
+			if err != nil {
+				slog.Warn("company sync failed", "company", definition.ID, "error", err)
+				return nil
+			}
+
+			normalized := domain.NormalizeCategories(result.RawCategories, result.TotalJobs)
+			snapshot := model.CompanySnapshot{
+				CompanyID:        definition.ID,
+				CompanyName:      definition.Name,
+				SnapshotDate:     model.DateIn(startedAt, s.loc),
+				FetchedAt:        model.NormalizeTime(time.Now(), s.loc),
+				TotalJobs:        result.TotalJobs,
+				Categories:       normalized,
+				RawCategories:    result.RawCategories,
+				RecruitmentTypes: result.RecruitmentTypes,
+				Locations:        result.Locations,
+				SampleJobs:       result.SampleJobs,
+				Status:           model.SnapshotStatusOK,
+				RunID:            run.ID,
+			}
+			if saveErr := s.store.SaveSnapshot(snapshot); saveErr != nil {
+				outcome.err = saveErr
+				slog.Error("save snapshot failed", "company", definition.ID, "error", saveErr)
+				return nil
+			}
+
+			mu.Lock()
+			totalJobs += result.TotalJobs
+			companiesOK++
+			detail := model.RunDetail{
+				CompanyID:   definition.ID,
+				CompanyName: definition.Name,
+				OK:          true,
+				TotalJobs:   result.TotalJobs,
+				DurationMs:  duration.Milliseconds(),
+			}
+			if updateErr := s.store.UpdateRunProgress(run.ID, totalJobs, companiesOK, detail); updateErr != nil {
+				slog.Error("update sync progress failed", "run_id", run.ID, "company", definition.ID, "error", updateErr)
+			}
+			mu.Unlock()
+			outcomes[i] = outcome
 			return nil
 		})
 	}
 	_ = group.Wait()
 
 	details := make([]model.RunDetail, 0, len(s.adapters))
-	totalJobs := 0
-	companiesOK := 0
 	var errorParts []string
 	for i, source := range s.adapters {
 		definition := source.Definition()
@@ -113,37 +158,9 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 		if outcome.err != nil {
 			detail.Error = outcome.err.Error()
 			errorParts = append(errorParts, fmt.Sprintf("%s: %v", definition.Name, outcome.err))
-			slog.Warn("company sync failed", "company", definition.ID, "error", outcome.err)
 			details = append(details, detail)
 			continue
 		}
-
-		normalized := domain.NormalizeCategories(outcome.result.RawCategories, outcome.result.TotalJobs)
-		snapshot := model.CompanySnapshot{
-			CompanyID:        definition.ID,
-			CompanyName:      definition.Name,
-			SnapshotDate:     model.DateIn(startedAt, s.loc),
-			FetchedAt:        model.NormalizeTime(time.Now(), s.loc),
-			TotalJobs:        outcome.result.TotalJobs,
-			Categories:       normalized,
-			RawCategories:    outcome.result.RawCategories,
-			RecruitmentTypes: outcome.result.RecruitmentTypes,
-			Locations:        outcome.result.Locations,
-			SampleJobs:       outcome.result.SampleJobs,
-			Status:           model.SnapshotStatusOK,
-			RunID:            run.ID,
-		}
-		if err := s.store.SaveSnapshot(snapshot); err != nil {
-			detail.Error = err.Error()
-			errorParts = append(errorParts, fmt.Sprintf("%s: %v", definition.Name, err))
-			slog.Error("save snapshot failed", "company", definition.ID, "error", err)
-			details = append(details, detail)
-			continue
-		}
-		detail.OK = true
-		detail.TotalJobs = snapshot.TotalJobs
-		companiesOK++
-		totalJobs += snapshot.TotalJobs
 		details = append(details, detail)
 	}
 

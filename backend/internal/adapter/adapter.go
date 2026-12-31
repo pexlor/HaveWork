@@ -25,10 +25,35 @@ func DefaultAdapters() []Adapter {
 		NewNetEaseAdapter(),
 		NewXiaohongshuAdapter(),
 		NewJDAdapter(),
-		NewPDDAdapter(),
 		NewXiaomiAdapter(),
 		NewDewuAdapter(),
+		NewTencentIEGAdapter(),
+		NewCtripAdapter(),
+		NewOPPOAdapter(),
+		NewHonorAdapter(),
+		NewVivoAdapter(),
+		NewSHEINAdapter(),
+		NewHuaweiAdapter(),
+		NewMihoyoAdapter(),
+		NewZTEAdapter(),
 	}
+}
+
+func socialRecruitmentTypes(total int) map[string]int {
+	return recruitmentTypesOrNil(map[string]int{"社招": total})
+}
+
+func recruitmentTypesOrNil(types map[string]int) map[string]int {
+	out := make(map[string]int, len(types))
+	for name, count := range types {
+		if count > 0 {
+			out[name] += count
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // Definitions extracts company metadata from adapters in stable order.

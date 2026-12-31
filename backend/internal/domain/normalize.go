@@ -24,14 +24,14 @@ var familyRules = []struct {
 	family   string
 	keywords []string
 }{
-	{"运营", []string{"运营", "零售", "物流", "供应链", "仓储", "电商", "区域业务", "客户体验", "经营策略", "审核策略", "审核", "平台管理", "平台治理", "operation"}},
-	{"数据", []string{"数据", "商业分析", "数据分析"}},
+	{"运营", []string{"运营", "零售", "物流", "供应链", "仓储", "电商", "区域业务", "客户体验", "经营策略", "审核策略", "审核", "平台管理", "平台治理", "国际化", "operation", "supply chain", "logistics", "warehousing", "commodity platform", "merchandising", "vacation"}},
+	{"数据", []string{"数据", "商业分析", "数据分析", "data", "ai & bi", "business intelligence"}},
 	{"产品", []string{"产品", "游戏策划", "aidpm", "product"}},
 	{"设计", []string{"设计", "用户体验", "美术", "艺术", "视觉", "design"}},
-	{"技术", []string{"技术", "研发", "开发", "算法", "软件", "工程", "架构", "基础架构", "运维", "测试", "安全", "硬件", "客户端", "后端", "服务端", "前端", "程序", "人工智能", "引擎", "渲染", "图形图像", "机器学习", "深度学习", "大模型", "云计算", "搜索", "推荐", "质量", "存储", "编译器", "it", "tech"}},
-	{"市场与销售", []string{"市场", "销售", "商务", "采销", "bd", "营销", "公关", "商业化", "客服", "消费者服务", "企业服务", "政企", "marketing", "sales"}},
-	{"职能", []string{"职能", "人力", "hr", "财务", "金融", "法务", "法律", "行政", "战略", "投资", "管理", "政府关系", "采购", "内审", "综合", "高管", "组织文化", "风控"}},
-	{"内容", []string{"内容", "编辑", "策划", "语言", "教育", "content"}},
+	{"技术", []string{"技术", "研发", "开发", "算法", "软件", "工程", "架构", "基础架构", "运维", "测试", "安全", "硬件", "客户端", "后端", "服务端", "前端", "程序", "人工智能", "引擎", "渲染", "图形图像", "机器学习", "深度学习", "大模型", "云计算", "搜索", "推荐", "质量", "存储", "编译器", "it", "tech", "software", "engineering", "engineer", "developer", "security", "information technology", "quality", "制造", "品质", "云服务", "operations & maintenance", "operations and maintenance", "maintenance"}},
+	{"市场与销售", []string{"市场", "销售", "商务", "采销", "bd", "营销", "公关", "商业化", "客服", "消费者服务", "企业服务", "政企", "服务类", "服务族", "marketing", "sales", "business development", "customer support", "customer service"}},
+	{"职能", []string{"职能", "人力", "hr", "财务", "金融", "法务", "法律", "行政", "战略", "投资", "管理", "政府关系", "采购", "内审", "综合", "公共类", "公共事务", "高管", "组织文化", "风控", "财经", "functional management", "corporate affairs", "finance", "legal", "admin", "human resources", "procurement"}},
+	{"内容", []string{"内容", "编辑", "策划", "语言", "教育", "content", "音频", "文案"}},
 }
 
 // NormalizeCategory maps a company-specific category name to a unified family.
@@ -40,14 +40,44 @@ func NormalizeCategory(raw string) string {
 	if value == "" {
 		return "其他"
 	}
+	if strings.Contains(value, "operations & maintenance") || strings.Contains(value, "operations and maintenance") {
+		return "技术"
+	}
 	for _, rule := range familyRules {
 		for _, keyword := range rule.keywords {
-			if strings.Contains(value, keyword) {
-				return rule.family
+			if keyword == "it" {
+				if !containsASCIIWord(value, keyword) {
+					continue
+				}
+			} else if !strings.Contains(value, keyword) {
+				continue
 			}
+			return rule.family
 		}
 	}
 	return "其他"
+}
+
+func containsASCIIWord(value, word string) bool {
+	for start := 0; start <= len(value)-len(word); {
+		index := strings.Index(value[start:], word)
+		if index < 0 {
+			return false
+		}
+		index += start
+		beforeOK := index == 0 || !isASCIIAlphaNumeric(value[index-1])
+		after := index + len(word)
+		afterOK := after >= len(value) || !isASCIIAlphaNumeric(value[after])
+		if beforeOK && afterOK {
+			return true
+		}
+		start = index + len(word)
+	}
+	return false
+}
+
+func isASCIIAlphaNumeric(value byte) bool {
+	return (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') || (value >= '0' && value <= '9')
 }
 
 // NormalizeCategories converts raw category counts into unified families.

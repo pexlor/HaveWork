@@ -7,17 +7,16 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/errgroup"
-
 	"recruitpulse/internal/domain"
 	"recruitpulse/internal/model"
 )
 
 const (
-	xiaomiBaseURL  = "https://hr.xiaomi.com"
-	xiaomiPageURL  = xiaomiBaseURL + "/website/opportunities.html"
-	xiaomiListURL  = xiaomiBaseURL + "/website/api/agent/searchJobPage"
-	xiaomiPageSize = 100
+	xiaomiBaseURL   = "https://hr.xiaomi.com"
+	xiaomiPageURL   = xiaomiBaseURL + "/website/opportunities.html"
+	xiaomiListURL   = xiaomiBaseURL + "/website/api/agent/searchJobPage"
+	xiaomiPageSize  = 100
+	xiaomiPageDelay = 500 * time.Millisecond
 )
 
 type XiaomiAdapter struct {
@@ -41,6 +40,7 @@ func (a *XiaomiAdapter) Definition() model.CompanyDefinition {
 type xiaomiJob struct {
 	ID               int64    `json:"id"`
 	Title            string   `json:"title"`
+	Type             int      `json:"type"`
 	CityZhNames      []string `json:"cityZhNames"`
 	LevelOneDeptName string   `json:"levelOneDeptName"`
 	PublishTime      string   `json:"publishTime"`
@@ -73,25 +73,20 @@ func (a *XiaomiAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapter
 	pageLists := make([][]xiaomiJob, pages)
 	pageLists[0] = first.Data.List
 
-	group, groupCtx := errgroup.WithContext(ctx)
-	group.SetLimit(4)
 	for page := 2; page <= pages; page++ {
-		page := page
-		group.Go(func() error {
-			response, fetchErr := a.fetchPage(groupCtx, page)
-			if fetchErr != nil {
-				return fetchErr
-			}
-			pageLists[page-1] = response.Data.List
-			return nil
-		})
-	}
-	if err := group.Wait(); err != nil {
-		return model.AdapterResult{}, err
+		if err := waitContext(ctx, xiaomiPageDelay); err != nil {
+			return model.AdapterResult{}, err
+		}
+		response, err := a.fetchPage(ctx, page)
+		if err != nil {
+			return model.AdapterResult{}, err
+		}
+		pageLists[page-1] = response.Data.List
 	}
 
 	categoryCounts := make(map[string]int)
 	locationCounts := make(map[string]int)
+	recruitmentTypes := make(map[string]int)
 	jobs := make([]xiaomiJob, 0, total)
 	for _, pageJobs := range pageLists {
 		for _, job := range pageJobs {
@@ -100,6 +95,14 @@ func (a *XiaomiAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapter
 			categoryCounts[category]++
 			for _, location := range uniqueStrings(job.CityZhNames) {
 				locationCounts[location]++
+			}
+			switch job.Type {
+			case 1:
+				recruitmentTypes["社招"]++
+			case 2:
+				recruitmentTypes["校招"]++
+			case 3:
+				recruitmentTypes["实习"]++
 			}
 		}
 	}
@@ -125,10 +128,11 @@ func (a *XiaomiAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapter
 	}
 
 	return model.AdapterResult{
-		TotalJobs:     total,
-		RawCategories: sortedMapCounts(categoryCounts),
-		Locations:     domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
-		SampleJobs:    sampleJobs,
+		TotalJobs:        total,
+		RawCategories:    sortedMapCounts(categoryCounts),
+		RecruitmentTypes: recruitmentTypesOrNil(recruitmentTypes),
+		Locations:        domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 
@@ -146,4 +150,15 @@ func (a *XiaomiAdapter) fetchPage(ctx context.Context, page int) (xiaomiResponse
 		return xiaomiResponse{}, fmt.Errorf("xiaomi page %d code %d: %s", page, response.Code, response.Message)
 	}
 	return response, nil
+}
+
+func waitContext(ctx context.Context, duration time.Duration) error {
+	timer := time.NewTimer(duration)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }

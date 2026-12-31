@@ -42,6 +42,7 @@ func (a *NetEaseAdapter) Definition() model.CompanyDefinition {
 type neteaseJob struct {
 	ID                int64    `json:"id"`
 	Name              string   `json:"name"`
+	WorkType          string   `json:"workType"`
 	FirstPostTypeName string   `json:"firstPostTypeName"`
 	WorkPlaceNameList []string `json:"workPlaceNameList"`
 	UpdateTime        int64    `json:"updateTime"`
@@ -95,6 +96,7 @@ func (a *NetEaseAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 
 	categoryCounts := make(map[string]int)
 	locationCounts := make(map[string]int)
+	recruitmentTypes := make(map[string]int)
 	jobs := make([]neteaseJob, 0, total)
 	for _, pageJobs := range pageLists {
 		for _, job := range pageJobs {
@@ -106,6 +108,11 @@ func (a *NetEaseAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 			categoryCounts[category]++
 			for _, location := range uniqueStrings(job.WorkPlaceNameList) {
 				locationCounts[location]++
+			}
+			if strings.TrimSpace(job.WorkType) == "1" {
+				recruitmentTypes["实习"]++
+			} else {
+				recruitmentTypes["社招"]++
 			}
 		}
 	}
@@ -134,10 +141,11 @@ func (a *NetEaseAdapter) Fetch(ctx context.Context, now time.Time) (model.Adapte
 	}
 
 	return model.AdapterResult{
-		TotalJobs:     total,
-		RawCategories: sortedMapCounts(categoryCounts),
-		Locations:     domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
-		SampleJobs:    sampleJobs,
+		TotalJobs:        total,
+		RawCategories:    sortedMapCounts(categoryCounts),
+		RecruitmentTypes: recruitmentTypesOrNil(recruitmentTypes),
+		Locations:        domain.SortedTopLocations(sortedMapCounts(locationCounts), 8),
+		SampleJobs:       sampleJobs,
 	}, nil
 }
 

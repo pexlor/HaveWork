@@ -98,3 +98,34 @@ func TestDewuJobCategory(t *testing.T) {
 		})
 	}
 }
+
+func TestDefaultAdapters(t *testing.T) {
+	adapters := DefaultAdapters()
+	if len(adapters) != 20 {
+		t.Fatalf("DefaultAdapters() returned %d adapters, want 20", len(adapters))
+	}
+	seen := make(map[string]bool, len(adapters))
+	for _, source := range adapters {
+		definition := source.Definition()
+		if definition.ID == "" || definition.Name == "" {
+			t.Fatalf("adapter has incomplete definition: %#v", definition)
+		}
+		if seen[definition.ID] {
+			t.Fatalf("duplicate adapter id %q", definition.ID)
+		}
+		seen[definition.ID] = true
+	}
+	if seen["pdd"] {
+		t.Fatal("DefaultAdapters() should not include pdd")
+	}
+}
+
+func TestTencentIEGAdapter(t *testing.T) {
+	source := NewTencentIEGAdapter()
+	if source.Definition().ID != "tencent-ieg" {
+		t.Fatalf("unexpected IEG id: %q", source.Definition().ID)
+	}
+	if source.bgID != "956" {
+		t.Fatalf("unexpected IEG bg id: %q", source.bgID)
+	}
+}
