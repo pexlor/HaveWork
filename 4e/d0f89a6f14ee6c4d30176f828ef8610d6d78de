@@ -1,0 +1,16 @@
+backend/cmd/server/main.go
+  h_0e526a50a5fe58 27,56-63,66
+backend/internal/api/server.go
+  h_0e526a50a5fe58 166-167
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ed0f89a6f14ee6c4d30176f828ef8610d6d78de",
+  "prompts": {},
+  "humans": {
+    "h_0e526a50a5fe58": {
+      "author": "pexlor <pexlor@users.noreply.github.com>"
+    }
+  }
+}
