@@ -163,7 +163,8 @@ func writeDashboard(w http.ResponseWriter, r *http.Request, response DashboardRe
 		writeError(w, http.StatusInternalServerError, "编码看板数据失败")
 		return
 	}
-	cachePayload := raw
+	cachePayload := make([]byte, 0, len(raw))
+	cachePayload = append(cachePayload, raw...)
 	if start := bytes.Index(cachePayload, []byte(`"generatedAt":`)); start >= 0 {
 		valueStart := start + len(`"generatedAt":`) + 1
 		valueEnd := bytes.IndexByte(cachePayload[valueStart:], '"')

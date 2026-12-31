@@ -24,6 +24,7 @@ func main() {
 	dbPath := flag.String("db", envOr("DB_PATH", "./data/recruitpulse.db"), "SQLite database path")
 	cors := flag.String("cors", envOr("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"), "comma-separated allowed CORS origins")
 	autoInitial := flag.Bool("auto-initial-sync", envBool("AUTO_INITIAL_SYNC", true), "run an initial sync when the database has no snapshots")
+	frontendDir := flag.String("frontend", envOr("FRONTEND_DIR", "./frontend/dist"), "frontend static directory to serve")
 	flag.Parse()
 
 	if !strings.HasPrefix(*addr, ":") && !strings.Contains(*addr, "://") && !strings.Contains(*addr, ":") {
@@ -52,9 +53,17 @@ func main() {
 	scheduler := service.NewScheduler(st, syncService.Trigger, loc)
 	apiServer := api.NewServer(st, syncService, scheduler, adapters, loc, splitCSV(*cors))
 
+	var handler http.Handler = apiServer.Handler()
+	if info, statErr := os.Stat(*frontendDir); statErr == nil && info.IsDir() {
+		root := http.NewServeMux()
+		root.Handle("/api/", apiServer.Handler())
+		root.Handle("/", http.FileServer(http.Dir(*frontendDir)))
+		handler = root
+	}
+
 	httpServer := &http.Server{
 		Addr:              *addr,
-		Handler:           apiServer.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      60 * time.Second,
