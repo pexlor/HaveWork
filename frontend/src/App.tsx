@@ -171,8 +171,10 @@ export default function App() {
           getDashboard({ days, company, category, groupBy }),
         ]);
         if (cancelled) return;
-        setData(dashboard);
-        setError(null);
+        if (dashboard) {
+          setData(dashboard);
+          setError(null);
+        }
         if (status.activeSync) {
           setActiveSync(status.activeSync);
           return;
@@ -369,7 +371,28 @@ export default function App() {
       {activeRunId && (
         <div className="banner active-sync">
           <span className="pulse-dot" />
-          <span>正在采集 {data.filterOptions.companies.length} 家官网招聘数据，完成后自动刷新看板…</span>
+          <div className="active-sync-content">
+            <div className="active-sync-text">
+              <span>正在采集 {data.filterOptions.companies.length} 家官网招聘数据…</span>
+              <span className="sync-progress-meta">
+                已完成 {activeSync?.companiesCompleted ?? 0}/{activeSync?.companiesTotal ?? data.filterOptions.companies.length} ·{' '}
+                {activeSync?.companiesOk ?? 0} 成功 ·{' '}
+                {(activeSync?.companiesCompleted ?? activeSync?.details.length ?? 0) - (activeSync?.companiesOk ?? 0)} 失败
+              </span>
+            </div>
+            <div className="sync-progress" aria-hidden="true">
+              <span
+                style={{
+                  width: `${Math.min(
+                    100,
+                    ((activeSync?.companiesCompleted ?? activeSync?.details.length ?? 0) /
+                      Math.max(activeSync?.companiesTotal ?? data.filterOptions.companies.length, 1)) *
+                      100,
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
 

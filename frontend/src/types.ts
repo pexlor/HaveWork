@@ -119,6 +119,7 @@ export interface SyncRun {
   durationMs: number;
   totalJobs: number;
   companiesOk: number;
+  companiesCompleted: number;
   companiesTotal: number;
   errorMessage?: string;
   details: RunDetail[];

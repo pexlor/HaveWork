@@ -66,17 +66,18 @@ type RunDetail struct {
 
 // SyncRun describes one full synchronization attempt.
 type SyncRun struct {
-	ID             int64       `json:"id"`
-	Trigger        string      `json:"trigger"`
-	Status         string      `json:"status"`
-	StartedAt      string      `json:"startedAt"`
-	FinishedAt     *string     `json:"finishedAt,omitempty"`
-	DurationMs     int64       `json:"durationMs"`
-	TotalJobs      int         `json:"totalJobs"`
-	CompaniesOK    int         `json:"companiesOk"`
-	CompaniesTotal int         `json:"companiesTotal"`
-	ErrorMessage   string      `json:"errorMessage,omitempty"`
-	Details        []RunDetail `json:"details"`
+	ID                 int64       `json:"id"`
+	Trigger            string      `json:"trigger"`
+	Status             string      `json:"status"`
+	StartedAt          string      `json:"startedAt"`
+	FinishedAt         *string     `json:"finishedAt,omitempty"`
+	DurationMs         int64       `json:"durationMs"`
+	TotalJobs          int         `json:"totalJobs"`
+	CompaniesOK        int         `json:"companiesOk"`
+	CompaniesCompleted int         `json:"companiesCompleted"`
+	CompaniesTotal     int         `json:"companiesTotal"`
+	ErrorMessage       string      `json:"errorMessage,omitempty"`
+	Details            []RunDetail `json:"details"`
 }
 
 // AdapterResult is the raw output returned by a company source adapter.

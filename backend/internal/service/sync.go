@@ -87,6 +87,7 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 	var mu sync.Mutex
 	totalJobs := 0
 	companiesOK := 0
+	companiesCompleted := 0
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.SetLimit(len(s.adapters))
 	for i, source := range s.adapters {
@@ -101,6 +102,15 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 
 			if err != nil {
 				slog.Warn("company sync failed", "company", definition.ID, "error", err)
+				mu.Lock()
+				companiesCompleted++
+				s.updateRunProgress(run.ID, totalJobs, companiesOK, companiesCompleted, model.RunDetail{
+					CompanyID:   definition.ID,
+					CompanyName: definition.Name,
+					DurationMs:  duration.Milliseconds(),
+					Error:       err.Error(),
+				})
+				mu.Unlock()
 				return nil
 			}
 
@@ -122,12 +132,22 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 			if saveErr := s.store.SaveSnapshot(snapshot); saveErr != nil {
 				outcome.err = saveErr
 				slog.Error("save snapshot failed", "company", definition.ID, "error", saveErr)
+				mu.Lock()
+				companiesCompleted++
+				s.updateRunProgress(run.ID, totalJobs, companiesOK, companiesCompleted, model.RunDetail{
+					CompanyID:   definition.ID,
+					CompanyName: definition.Name,
+					DurationMs:  duration.Milliseconds(),
+					Error:       saveErr.Error(),
+				})
+				mu.Unlock()
 				return nil
 			}
 
 			mu.Lock()
 			totalJobs += result.TotalJobs
 			companiesOK++
+			companiesCompleted++
 			detail := model.RunDetail{
 				CompanyID:   definition.ID,
 				CompanyName: definition.Name,
@@ -135,9 +155,7 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 				TotalJobs:   result.TotalJobs,
 				DurationMs:  duration.Milliseconds(),
 			}
-			if updateErr := s.store.UpdateRunProgress(run.ID, totalJobs, companiesOK, detail); updateErr != nil {
-				slog.Error("update sync progress failed", "run_id", run.ID, "company", definition.ID, "error", updateErr)
-			}
+			s.updateRunProgress(run.ID, totalJobs, companiesOK, companiesCompleted, detail)
 			mu.Unlock()
 			outcomes[i] = outcome
 			return nil
@@ -180,4 +198,10 @@ func (s *SyncService) execute(run model.SyncRun, startedAt time.Time) {
 		slog.Error("finish sync run failed", "run_id", run.ID, "error", err)
 	}
 	slog.Info("sync run finished", "run_id", run.ID, "status", status, "companies_ok", companiesOK, "total_jobs", totalJobs, "duration", finishedAt.Sub(startedAt))
+}
+
+func (s *SyncService) updateRunProgress(runID int64, totalJobs, companiesOK, companiesCompleted int, detail model.RunDetail) {
+	if err := s.store.UpdateRunProgress(runID, totalJobs, companiesOK, companiesCompleted, detail); err != nil {
+		slog.Error("update sync progress failed", "run_id", runID, "company", detail.CompanyID, "error", err)
+	}
 }

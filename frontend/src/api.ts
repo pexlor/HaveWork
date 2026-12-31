@@ -16,6 +16,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { Accept: 'application/json', ...(init?.headers || {}) },
     ...init,
   });
+  if (response.status === 304) {
+    return null as T;
+  }
   if (!response.ok) {
     throw new Error(await parseError(response));
   }

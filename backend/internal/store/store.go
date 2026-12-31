@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -15,6 +16,17 @@ import (
 )
 
 const scheduleKey = "schedule"
+
+var migrations = []func(*sql.Tx) error{
+	func(tx *sql.Tx) error {
+		const sql = `ALTER TABLE sync_runs ADD COLUMN companies_completed INTEGER NOT NULL DEFAULT 0`
+		_, err := tx.Exec(sql)
+		if err != nil && !isColumnExistsError(err) {
+			return err
+		}
+		return nil
+	},
+}
 
 // Store wraps SQLite persistence for snapshots, sync runs, and settings.
 type Store struct {
@@ -99,7 +111,31 @@ CREATE INDEX IF NOT EXISTS idx_sync_runs_started ON sync_runs(started_at DESC);
 	if _, err := s.db.Exec(schema); err != nil {
 		return fmt.Errorf("migrate database: %w", err)
 	}
+	for _, migration := range migrations {
+		if err := s.applyMigration(migration); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func (s *Store) applyMigration(migration func(*sql.Tx) error) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("begin database migration: %w", err)
+	}
+	defer tx.Rollback()
+	if err := migration(tx); err != nil {
+		return fmt.Errorf("apply database migration: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit database migration: %w", err)
+	}
+	return nil
+}
+
+func isColumnExistsError(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "duplicate column")
 }
 
 // GetSchedule loads the daily schedule, returning the default when unset.
@@ -314,10 +350,10 @@ func (s *Store) FinishRun(id int64, status string, startedAt, finishedAt time.Ti
 	_, err = s.db.Exec(`
 UPDATE sync_runs SET
     status = ?, finished_at = ?, duration_ms = ?, total_jobs = ?,
-    companies_ok = ?, companies_total = ?, error_message = ?, details_json = ?
+    companies_ok = ?, companies_completed = ?, companies_total = ?, error_message = ?, details_json = ?
 WHERE id = ?`,
 		status, finishedAt.UTC().Format(time.RFC3339), finishedAt.UnixMilli()-startedAt.UnixMilli(),
-		totalJobs, companiesOK, companiesTotal, errorMessage, string(rawDetails), id,
+		totalJobs, companiesOK, companiesOK, companiesTotal, errorMessage, string(rawDetails), id,
 	)
 	if err != nil {
 		return fmt.Errorf("finish sync run: %w", err)
@@ -326,7 +362,7 @@ WHERE id = ?`,
 }
 
 // UpdateRunProgress persists one company outcome while the run is active.
-func (s *Store) UpdateRunProgress(id int64, totalJobs, companiesOK int, detail model.RunDetail) error {
+func (s *Store) UpdateRunProgress(id int64, totalJobs, companiesOK, companiesCompleted int, detail model.RunDetail) error {
 	run, err := s.GetRun(id)
 	if err != nil {
 		return err
@@ -344,8 +380,8 @@ func (s *Store) UpdateRunProgress(id int64, totalJobs, companiesOK int, detail m
 	}
 
 	_, err = s.db.Exec(`
-UPDATE sync_runs SET total_jobs = ?, companies_ok = ?, details_json = ? WHERE id = ?`,
-		totalJobs, companiesOK, string(rawDetails), id,
+UPDATE sync_runs SET total_jobs = ?, companies_ok = ?, companies_completed = ?, details_json = ? WHERE id = ?`,
+		totalJobs, companiesOK, companiesCompleted, string(rawDetails), id,
 	)
 	if err != nil {
 		return fmt.Errorf("update sync run progress: %w", err)
@@ -367,7 +403,7 @@ func (s *Store) MarkInterruptedRuns(now time.Time) error {
 
 // GetRun loads a single sync run.
 func (s *Store) GetRun(id int64) (*model.SyncRun, error) {
-	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_total, error_message, details_json FROM sync_runs WHERE id = ?`, id)
+	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_completed, companies_total, error_message, details_json FROM sync_runs WHERE id = ?`, id)
 	run, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -380,7 +416,7 @@ func (s *Store) GetRun(id int64) (*model.SyncRun, error) {
 
 // ActiveRun returns the most recent running run, if any.
 func (s *Store) ActiveRun() (*model.SyncRun, error) {
-	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_total, error_message, details_json FROM sync_runs WHERE status = ? ORDER BY id DESC LIMIT 1`, model.RunStatusRunning)
+	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_completed, companies_total, error_message, details_json FROM sync_runs WHERE status = ? ORDER BY id DESC LIMIT 1`, model.RunStatusRunning)
 	run, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -393,7 +429,7 @@ func (s *Store) ActiveRun() (*model.SyncRun, error) {
 
 // LatestRun returns the most recent sync run, if any.
 func (s *Store) LatestRun() (*model.SyncRun, error) {
-	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_total, error_message, details_json FROM sync_runs ORDER BY id DESC LIMIT 1`)
+	row := s.db.QueryRow(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_completed, companies_total, error_message, details_json FROM sync_runs ORDER BY id DESC LIMIT 1`)
 	run, err := scanRun(row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -409,7 +445,7 @@ func (s *Store) ListRuns(limit int) ([]model.SyncRun, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 10
 	}
-	rows, err := s.db.Query(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_total, error_message, details_json FROM sync_runs ORDER BY id DESC LIMIT ?`, limit)
+	rows, err := s.db.Query(`SELECT id, trigger, status, started_at, finished_at, duration_ms, total_jobs, companies_ok, companies_completed, companies_total, error_message, details_json FROM sync_runs ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, fmt.Errorf("list sync runs: %w", err)
 	}
@@ -438,7 +474,7 @@ func scanRun(row scanner) (model.SyncRun, error) {
 	var details string
 	if err := row.Scan(
 		&run.ID, &run.Trigger, &run.Status, &run.StartedAt, &finishedAt, &run.DurationMs,
-		&run.TotalJobs, &run.CompaniesOK, &run.CompaniesTotal, &run.ErrorMessage, &details,
+		&run.TotalJobs, &run.CompaniesOK, &run.CompaniesCompleted, &run.CompaniesTotal, &run.ErrorMessage, &details,
 	); err != nil {
 		return run, err
 	}

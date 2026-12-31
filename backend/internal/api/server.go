@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -151,7 +153,36 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "加载看板数据失败")
 		return
 	}
-	writeJSON(w, http.StatusOK, response)
+	writeDashboard(w, r, response)
+}
+
+func writeDashboard(w http.ResponseWriter, r *http.Request, response DashboardResponse) {
+	raw, err := json.Marshal(response)
+	if err != nil {
+		slog.Error("encode dashboard failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "编码看板数据失败")
+		return
+	}
+	cachePayload := raw
+	if start := bytes.Index(cachePayload, []byte(`"generatedAt":`)); start >= 0 {
+		valueStart := start + len(`"generatedAt":`) + 1
+		valueEnd := bytes.IndexByte(cachePayload[valueStart:], '"')
+		if valueEnd >= 0 {
+			cachePayload = append(cachePayload[:valueStart], cachePayload[valueStart+valueEnd+1:]...)
+		}
+	}
+	etag := `"` + fmt.Sprintf("%x", sha256.Sum256(cachePayload)) + `"`
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Cache-Control", "no-cache")
+	if r.Header.Get("If-None-Match") == etag {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write(raw); err != nil {
+		slog.Error("write dashboard failed", "error", err)
+	}
 }
 
 func (s *Server) parseDashboardQuery(r *http.Request) (days int, company, category, groupBy string, err error) {
